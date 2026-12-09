@@ -1,0 +1,80 @@
+name: Verify Lab 07
+on:
+  push:
+    branches: [main]
+    paths:
+      - .github/workflows/verify.yml
+      - docker-compose.yml
+      - Jenkinsfile
+      - sample-java-app/**
+  workflow_dispatch:
+    inputs:
+      run_stack:
+        description: "Khởi động Jenkins, Nexus và SonarQube để kiểm tra readiness"
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+concurrency:
+  group: verify-${{ github.ref }}-${{ github.event_name }}
+  cancel-in-progress: true
+
+jobs:
+  maven-and-config:
+    name: Maven, JUnit và cấu hình
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: '17'
+      - name: Build, JUnit và JAR
+        run: |
+          mvn -B -ntp -f sample-java-app/pom.xml verify
+          java -jar sample-java-app/target/ci-demo-1.0.0-SNAPSHOT.jar
+      - name: Kiểm tra Compose và Jenkinsfile
+        run: |
+          docker compose config -q
+          python3 -m venv "$RUNNER_TEMP/jenkins-lint"
+          "$RUNNER_TEMP/jenkins-lint/bin/pip" --disable-pip-version-check install 'jenkins-lint==2.4.0'
+          "$RUNNER_TEMP/jenkins-lint/bin/jenkins-lint" Jenkinsfile
+
+  stack-readiness:
+    name: Readiness Jenkins, Nexus và SonarQube
+    if: github.event_name == 'workflow_dispatch' && inputs.run_stack
+    needs: maven-and-config
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - name: Khởi động ba dịch vụ trên runner
+        run: docker compose up -d
+      - name: Kiểm tra HTTP readiness
+        shell: bash
+        run: |
+          deadline=$((SECONDS + 300))
+          while (( SECONDS < deadline )); do
+            if curl -fsS --max-time 4 http://127.0.0.1:8080/login -o /dev/null 2>/dev/null &&
+               curl -fsS --max-time 4 http://127.0.0.1:8081/service/rest/v1/status -o /dev/null 2>/dev/null &&
+               curl -fsS --max-time 4 http://127.0.0.1:9000/api/system/status 2>/dev/null |
+                 jq -e '.status == "UP"' > /dev/null; then
+              echo 'Jenkins, Nexus và SonarQube phản hồi thành công.'
+              exit 0
+            fi
+            sleep 5
+          done
+          echo 'Hết thời gian chờ readiness.'
+          exit 1
+      - name: Trạng thái và dọn runner
+        if: always()
+        run: |
+          docker compose ps -a
+          docker compose down --volumes
