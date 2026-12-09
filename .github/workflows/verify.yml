@@ -99,11 +99,24 @@ jobs:
           curl -fsS --noproxy '*' --max-time 15 --user "$NEXUS_USERNAME:$NEXUS_PASSWORD" \
             "$nexus/service/rest/v1/repositories/maven/hosted/maven-snapshots" |
             jq -e '.name == "maven-snapshots" and .online and .maven.versionPolicy == "SNAPSHOT"' >/dev/null
+          # Prepare standard Maven SNAPSHOT metadata before uploading via authenticated HTTP PUT.
+          staging=$(mktemp -d "$RUNNER_TEMP/lab07-nexus.XXXXXX")
           mvn -B -ntp -s sample-java-app/nexus-settings.xml \
             org.apache.maven.plugins:maven-deploy-plugin:3.1.3:deploy-file \
             -DpomFile=sample-java-app/pom.xml -Dfile="$jar" \
-            -DrepositoryId=lab07-nexus -Durl="$repository/"
-          snapshot="$repository/com/devops/lab7/ci-demo/1.0.0-SNAPSHOT"
+            -DrepositoryId=lab07-stage -Durl="file://$staging"
+          coordinate=com/devops/lab7/ci-demo
+          snapshot_path="$coordinate/1.0.0-SNAPSHOT"
+          snapshot="$repository/$snapshot_path"
+          for artifact in "$staging/$snapshot_path"/*.jar "$staging/$snapshot_path"/*.pom; do
+            test -f "$artifact"
+            curl -fsS --noproxy '*' --max-time 30 --user "$NEXUS_USERNAME:$NEXUS_PASSWORD" \
+              --output /dev/null --upload-file "$artifact" "$snapshot/$(basename "$artifact")"
+          done
+          for metadata_path in "$snapshot_path/maven-metadata.xml" "$coordinate/maven-metadata.xml"; do
+            curl -fsS --noproxy '*' --max-time 15 --user "$NEXUS_USERNAME:$NEXUS_PASSWORD" \
+              --output /dev/null --upload-file "$staging/$metadata_path" "$repository/$metadata_path"
+          done
           metadata="$RUNNER_TEMP/lab07-maven-metadata.xml"
           curl -fsS --noproxy '*' --max-time 15 --user "$NEXUS_USERNAME:$NEXUS_PASSWORD" \
             --output "$metadata" "$snapshot/maven-metadata.xml"
@@ -129,7 +142,7 @@ jobs:
           unset NEXUS_PASSWORD
           cmp "$jar" "$downloaded"
           checksum=$(sha256sum "$downloaded" | cut -d ' ' -f 1)
-          printf 'Nexus maven-snapshots: ci-demo-%s.jar, SHA-256 %s, khớp bản build.\n' "$version" "$checksum"
+          printf 'Nexus HTTP PUT/GET: ci-demo-%s.jar, SHA-256 %s, khớp bản build.\n' "$version" "$checksum"
       - name: Trạng thái và dọn runner
         if: always()
         run: |
