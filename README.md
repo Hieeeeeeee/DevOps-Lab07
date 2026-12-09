@@ -13,6 +13,8 @@ java -jar sample-java-app/target/ci-demo-1.0.0-SNAPSHOT.jar
 
 Xem sáu kết quả JUnit trong `sample-java-app/target/surefire-reports/`.
 
+Lượt kiểm thử local đã qua 6/6 test và JAR chạy thành công. [Kết quả JUnit và JAR](evidence/maven-junit.txt)
+
 ## Chạy pipeline Jenkins
 
 1. Dùng Docker Compose v2 với tài nguyên đủ cho Jenkins, Nexus và SonarQube. Chạy `docker compose up -d` rồi `docker compose ps`. Đợi các giao diện ở `localhost:8080`, `localhost:8081` và `localhost:9000` sẵn sàng.

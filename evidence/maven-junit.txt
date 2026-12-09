@@ -1,0 +1,24 @@
+Lab 07 — Kết quả Maven/JUnit local (09/12/2026)
+
+Nguồn: TEST-com.devops.lab7.CalculatorTest.xml từ lượt Maven 3.9.11 clean verify.
+Ứng dụng và test được biên dịch với --release 17.
+Suite: com.devops.lab7.CalculatorTest
+Tests run: 6, Failures: 0, Errors: 0, Skipped: 0
+
+Test cases:
+multipliesSignedNumbers
+addsSignedNumbers
+rejectsZeroDivisor
+dividesWithoutTruncation
+zeroAndNegativeNumbersAreNotPositive
+subtractsInOperandOrder
+
+Lượt chạy lại JAR:
+java -jar sample-java-app/target/ci-demo-1.0.0-SNAPSHOT.jar
+12 + 5 = 17
+12 - 5 = 7
+12 * 5 = 60
+12 / 5 = 2.4
+
+SHA-256 của JAR: B97289F9D1473F5703BCFE4DEF4ECF010F1183DD52EA0631DAA7B291F7A209B9
+Phạm vi: Maven/JUnit và chạy JAR local. Chưa kiểm chứng Jenkins, Docker, Nexus hoặc SonarQube.
