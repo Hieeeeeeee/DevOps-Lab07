@@ -1,5 +1,5 @@
 pipeline {
-    agent any
+    agent { label 'linux-docker' }
 
     tools {
         maven 'Maven 3'
@@ -16,8 +16,8 @@ pipeline {
     }
 
     environment {
-        NEXUS_URL = 'http://nexus:8081/repository/maven-snapshots/'
-        SONAR_HOST_URL = 'http://sonarqube:9000'
+        NEXUS_URL = 'http://127.0.0.1:8081/repository/maven-snapshots/'
+        SONAR_HOST_URL = 'http://127.0.0.1:9000'
     }
 
     stages {
